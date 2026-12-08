@@ -2,7 +2,6 @@ import { SlashCommandBuilder, PermissionFlagsBits } from 'discord.js';
 import { successEmbed } from '../../utils/embeds.js';
 import { logEvent } from '../../utils/moderation.js';
 import { logger } from '../../utils/logger.js';
-import { sanitizeMarkdown } from '../../utils/validation.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
 
@@ -17,9 +16,6 @@ export default {
         .addStringOption(option =>
             option.setName("message").setDescription("The message to send").setRequired(true)
         )
-        .addBooleanOption(option =>
-            option.setName("anonymous").setDescription("Send the message anonymously (default: false)").setRequired(false)
-        )
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
         .setDMPermission(false),
     category: "moderation",
@@ -29,7 +25,6 @@ export default {
         if (!deferSuccess) return;
 
         const message = interaction.options.getString("message");
-        const anonymous = interaction.options.getBoolean("anonymous") || false;
 
         try {
             if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
@@ -39,7 +34,6 @@ export default {
                 return await replyUserError(interaction, { type: ErrorTypes.UNKNOWN, message: 'Messages must be under 2000 characters.' });
             }
 
-            const sanitized = sanitizeMarkdown(message);
             const members = await interaction.guild.members.fetch();
             const targets = [...members.values()].filter(m => !m.user.bot);
 
@@ -50,14 +44,7 @@ export default {
             let sent = 0, failed = 0;
             for (const member of targets) {
                 try {
-                    await member.user.send({
-                        embeds: [
-                            successEmbed(
-                                anonymous ? "Message from the Staff Team" : `Message from ${interaction.user.tag}`,
-                                sanitized
-                            ).setFooter({ text: `Sent from ${interaction.guild.name} | You cannot reply to this message.` })
-                        ]
-                    });
+                    await member.user.send(message);
                     sent++;
                 } catch (err) {
                     failed++;
@@ -73,8 +60,7 @@ export default {
                     action: "DM All Sent",
                     target: `${sent} members`,
                     executor: `${interaction.user.tag} (${interaction.user.id})`,
-                    reason: `Anonymous: ${anonymous ? 'Yes' : 'No'}`,
-                    metadata: { sent, failed, moderatorId: interaction.user.id, anonymous, messageLength: sanitized.length }
+                    metadata: { sent, failed, moderatorId: interaction.user.id, messageLength: message.length }
                 }
             });
 
