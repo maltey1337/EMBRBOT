@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, PermissionFlagsBits } from 'discord.js';
-import { successEmbed } from '../../utils/embeds.js';
+import { successEmbed, createEmbed } from '../../utils/embeds.js';
 import { logEvent } from '../../utils/moderation.js';
 import { logger } from '../../utils/logger.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
@@ -34,6 +34,8 @@ export default {
                 return await replyUserError(interaction, { type: ErrorTypes.UNKNOWN, message: 'Messages must be under 2000 characters.' });
             }
 
+            const dmEmbed = createEmbed({ title: interaction.guild.name, description: message });
+
             const members = await interaction.guild.members.fetch();
             const targets = [...members.values()].filter(m => !m.user.bot);
 
@@ -44,7 +46,7 @@ export default {
             let sent = 0, failed = 0;
             for (const member of targets) {
                 try {
-                    await member.user.send(message);
+                    await member.user.send({ embeds: [dmEmbed] });
                     sent++;
                 } catch (err) {
                     failed++;

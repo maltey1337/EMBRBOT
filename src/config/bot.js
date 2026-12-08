@@ -558,10 +558,17 @@ export function getCommandPrefix() {
   return botConfig.commands?.prefix ?? "!";
 }
 
-export function getBotOwners() {
+const OWNERS_DB_KEY = "bot:owners";
+const storedOwners = new Set();
+
+export function getEnvOwners() {
   return (botConfig.commands?.owners ?? [])
     .map((id) => String(id).trim())
     .filter(Boolean);
+}
+
+export function getBotOwners() {
+  return [...new Set([...getEnvOwners(), ...storedOwners])];
 }
 
 export function isBotOwner(userId) {
@@ -570,6 +577,34 @@ export function isBotOwner(userId) {
   }
 
   return getBotOwners().includes(String(userId));
+}
+
+async function persistStoredOwners() {
+  const { setInDb } = await import("../utils/database/wrapper.js");
+  return setInDb(OWNERS_DB_KEY, [...storedOwners]);
+}
+
+export async function loadStoredOwners() {
+  const { getFromDb } = await import("../utils/database/wrapper.js");
+  const list = await getFromDb(OWNERS_DB_KEY, []);
+  storedOwners.clear();
+  if (Array.isArray(list)) list.forEach((id) => storedOwners.add(String(id)));
+}
+
+export async function addBotOwner(userId) {
+  const id = String(userId);
+  if (isBotOwner(id)) return false;
+  storedOwners.add(id);
+  await persistStoredOwners();
+  return true;
+}
+
+export async function removeBotOwner(userId) {
+  const id = String(userId);
+  if (!storedOwners.has(id)) return false;
+  storedOwners.delete(id);
+  await persistStoredOwners();
+  return true;
 }
 
 export function isMaintenanceMode() {
